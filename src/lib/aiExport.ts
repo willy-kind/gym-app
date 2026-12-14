@@ -60,7 +60,7 @@ export const MAX_AI_QUESTION_LENGTH = 2000
  */
 export function aiPrompt(unit: WeightUnit, question?: string): string {
   const q = question?.trim() || DEFAULT_AI_QUESTION
-  const legend = `How to read the log: weights are in ${unit}. "W" = warm-up set, "PR" = personal record when logged, "rest" = time since the previous set of that exercise, "BW" = bodyweight. Targets are what my program prescribes.`
+  const legend = `How to read the log: weights are in ${unit}. "W" = warm-up set, "PR" = personal record when logged, "BW" = bodyweight. "gap" = clock time from logging the previous set of that exercise to logging this one: it is the rest plus the time spent doing this set and typing it in, so it naturally runs somewhat longer than the target rest. Targets are what my program prescribes.`
   return [q, '', legend].join('\n')
 }
 
@@ -88,7 +88,7 @@ function exerciseLines(e: ShareExercise, unit: WeightUnit, opts: { targets: bool
     const label = s.isWarmup ? 'W ' : `${++n}.`
     const rest = i > 0 ? restBetween(sets[i - 1]!.completedAt, s.completedAt) : null
     const parts = [`${formatSetWeight(s.weight, e.bodyweight, unit)} × ${s.reps}`]
-    if (rest !== null) parts.push(`rest ${formatRest(rest)}`)
+    if (rest !== null) parts.push(`gap ${formatRest(rest)}`)
     lines.push(`  ${label} ${parts.join(' · ')}${s.pr ? ' (PR)' : ''}`)
   })
   const working = sets.filter((s) => !s.isWarmup && s.weight > 0)

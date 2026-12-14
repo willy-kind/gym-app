@@ -59,8 +59,8 @@ describe('shareTextForWorkout', () => {
   it('lists target, warm-ups, numbered sets with rest and PRs, e1RM and last time', () => {
     expect(text).toContain('Bench Press (Barbell) — target 4 × 6-7 @ 75 kg, rest 3:00')
     expect(text).toContain('  W  40 kg × 8\n')
-    expect(text).toContain('  1. 77.5 kg × 6 · rest 2:00 (PR)')
-    expect(text).toContain('  2. 77.5 kg × 6 · rest 3:05')
+    expect(text).toContain('  1. 77.5 kg × 6 · gap 2:00 (PR)')
+    expect(text).toContain('  2. 77.5 kg × 6 · gap 3:05')
     expect(text).toContain('  Best e1RM: 93 kg')
     expect(text).toContain(`  Last time (${formatShareDate(at(18, 0, 0, 2))}): 75 kg × 7, 7`)
   })
@@ -75,7 +75,7 @@ describe('shareTextForWorkout', () => {
   it('uses lb when asked', () => {
     const lb = shareTextForWorkout(upperA, 'lb')
     expect(lb).toContain('weights are in lb.')
-    expect(lb).toContain('170.9 lb × 6 · rest 2:00 (PR)')
+    expect(lb).toContain('170.9 lb × 6 · gap 2:00 (PR)')
   })
 })
 
