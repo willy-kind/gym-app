@@ -1,5 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie'
-import type { Exercise, Program, ProgramDay, ProgramDayExercise, Session, WorkoutSet } from './types'
+import type { Exercise, Measurement, Program, ProgramDay, ProgramDayExercise, Session, WorkoutSet } from './types'
 import { seedPrograms } from './seed'
 import { buildSeedRows } from './seedRows'
 
@@ -10,6 +10,7 @@ export class GymDB extends Dexie {
   programDayExercises!: EntityTable<ProgramDayExercise, 'id'>
   sessions!: EntityTable<Session, 'id'>
   sets!: EntityTable<WorkoutSet, 'id'>
+  measurements!: EntityTable<Measurement, 'id'>
 
   constructor() {
     super('gym')
@@ -21,6 +22,10 @@ export class GymDB extends Dexie {
       programDayExercises: '++id, programDayId, exerciseId',
       sessions: '++id, programDayId, startedAt',
       sets: '++id, sessionId, exerciseId, [exerciseId+completedAt]',
+    })
+    // v2: body measurements (weight, waist). A new, empty table: existing data needs no migration.
+    this.version(2).stores({
+      measurements: '++id, date',
     })
 
     // 'populate' fires exactly once, when the database is first created (first launch).

@@ -9,6 +9,9 @@ import { formatWeight } from '../../lib/format'
 import { moveItem } from '../../lib/order'
 import { arrangeProgress } from '../../lib/progressList'
 import { updateSettings, useSettings, useUnit } from '../settings/settingsStore'
+import { listMeasurements } from '../../db/measurements'
+import { formatMeasurement, latestValues } from '../../lib/measurements'
+import { MeasurementSheet } from './MeasurementSheet'
 
 /**
  * Exercises you've trained; tap one for its charts. By default all of them,
@@ -27,6 +30,8 @@ export function ProgressPage() {
       title="Progress"
       action={list && list.length > 0 && <NavButton bold={editing} onClick={() => setEditing(!editing)}>{editing ? 'Done' : 'Edit'}</NavButton>}
     >
+      {!editing && <BodySection />}
+
       {list && list.length === 0 && <p className="mb-6 px-1 text-label-2">Charts appear here once you’ve logged some sets.</p>}
 
       {editing ? (
@@ -65,7 +70,7 @@ export function ProgressPage() {
         (shown.length === 0 ? (
           <p className="mb-6 px-1 text-label-2">All exercises are hidden. Tap Edit to choose which to show.</p>
         ) : (
-          <ListGroup footer={custom ? (hidden.length > 0 ? `${hidden.length} hidden. Tap Edit to change.` : 'Your order. Tap Edit to change.') : 'Most recently trained first. Tap Edit to choose and order.'}>
+          <ListGroup header="Exercises" footer={custom ? (hidden.length > 0 ? `${hidden.length} hidden. Tap Edit to change.` : 'Your order. Tap Edit to change.') : 'Most recently trained first. Tap Edit to choose and order.'}>
             {shown.map((t) => (
               <ProgressRow key={t.exercise.id} item={t} />
             ))}
@@ -73,6 +78,29 @@ export function ProgressPage() {
         ))
       )}
     </Page>
+  )
+}
+
+/** Body weight and waist: latest values (tap for charts) and a quick Log button. */
+function BodySection() {
+  const unit = useUnit()
+  const list = useLiveQuery(listMeasurements, [])
+  const [logging, setLogging] = useState(false)
+  if (list === undefined) return null
+  const latest = latestValues(list)
+  const last = list.at(-1)
+  return (
+    <>
+      <ListGroup header="Body">
+        <LinkRow
+          to="/progress/body"
+          title="Weight & waist"
+          subtitle={last ? `${formatMeasurement(latest, unit)} · ${formatDay(last.date)}` : 'Nothing logged yet'}
+        />
+        <ButtonRow title={<span className="text-accent">Log weight & waist</span>} onClick={() => setLogging(true)} />
+      </ListGroup>
+      {logging && <MeasurementSheet latest={latest} onClose={() => setLogging(false)} />}
+    </>
   )
 }
 

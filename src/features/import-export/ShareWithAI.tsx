@@ -7,6 +7,11 @@ import { useLiveQuery } from '../../db/useLiveQuery'
 import { formatDay } from '../../lib/date'
 import { countOf } from '../../lib/format'
 import { shareTextForWorkout, shareTextForWorkouts } from '../../lib/aiExport'
+import { listMeasurements } from '../../db/measurements'
+import { bodyLineForWorkout, bodyLinesForPeriod } from '../../lib/measurements'
+
+/** Body measurements from a week before the first workout up to now. */
+const BODY_LEAD_MS = 7 * 24 * 3600_000
 import { useSettings } from '../settings/settingsStore'
 
 type Outcome = 'shared' | 'copied' | 'cancelled' | 'failed'
@@ -54,8 +59,10 @@ function useShare() {
 export function ShareWorkoutButton({ sessionId }: { sessionId: number }) {
   const { unit, aiQuestion } = useSettings()
   const text = useLiveQuery(async () => {
-    const w = await getShareWorkout(sessionId)
-    return w ? shareTextForWorkout(w, unit, aiQuestion) : null
+    const [w, body] = await Promise.all([getShareWorkout(sessionId), listMeasurements()])
+    if (!w) return null
+    const line = bodyLineForWorkout(body, w.startedAt, unit)
+    return shareTextForWorkout(w, unit, aiQuestion, line ? [line] : [])
   }, [sessionId, unit, aiQuestion])
   const { share, message } = useShare()
   return (
@@ -73,12 +80,14 @@ export function ShareRecentSheet({ onClose }: { onClose: () => void }) {
   const { unit, aiQuestion } = useSettings()
   const [range, setRange] = useState<ShareRange>('last4')
   const data = useLiveQuery(async () => {
-    const workouts = await getShareWorkouts(range)
+    const [workouts, body] = await Promise.all([getShareWorkouts(range), listMeasurements()])
+    const now = Date.now()
+    const bodyLines = workouts.length > 0 ? bodyLinesForPeriod(body, workouts[0]!.startedAt - BODY_LEAD_MS, now, unit) : []
     return {
       count: workouts.length,
       from: workouts[0]?.startedAt,
       to: workouts.at(-1)?.startedAt,
-      text: workouts.length > 0 ? shareTextForWorkouts(workouts, unit, aiQuestion) : null,
+      text: workouts.length > 0 ? shareTextForWorkouts(workouts, unit, aiQuestion, bodyLines) : null,
     }
   }, [range, unit, aiQuestion])
   const { share, message } = useShare()

@@ -2,11 +2,14 @@
  * Backup file format, and strict validation of a file before it may replace
  * the phone's data. Pure: no database access here.
  */
-import type { Exercise, Program, ProgramDay, ProgramDayExercise, Session, WorkoutSet } from '../db/types'
+import type { Exercise, Measurement, Program, ProgramDay, ProgramDayExercise, Session, WorkoutSet } from '../db/types'
 
 export const BACKUP_APP = 'gym-app'
-/** Bump when the file layout changes, and teach parseBackup to read older ones. */
-export const BACKUP_FORMAT = 1
+/**
+ * Bump when the file layout changes, and teach parseBackup to read older ones.
+ * 1: workouts and programs. 2: adds body measurements.
+ */
+export const BACKUP_FORMAT = 2
 /** Refuse absurd files before parsing them. */
 export const MAX_BACKUP_BYTES = 50 * 1024 * 1024
 
@@ -19,9 +22,11 @@ export interface BackupData {
   programDayExercises: WithId<ProgramDayExercise>[]
   sessions: WithId<Session>[]
   sets: WithId<WorkoutSet>[]
+  /** Absent in backups made before measurements existed (format 1): restoring one keeps the phone's measurements. */
+  measurements?: WithId<Measurement>[]
 }
 
-export const TABLES = ['exercises', 'programs', 'programDays', 'programDayExercises', 'sessions', 'sets'] as const satisfies readonly (keyof BackupData)[]
+export const TABLES = ['exercises', 'programs', 'programDays', 'programDayExercises', 'sessions', 'sets', 'measurements'] as const satisfies readonly (keyof BackupData)[]
 
 export interface BackupFile {
   app: typeof BACKUP_APP
@@ -50,10 +55,18 @@ export interface BackupCounts {
   exercises: number
   sessions: number
   sets: number
+  /** null when the backup predates measurements. */
+  measurements: number | null
 }
 
 export function backupCounts(data: BackupData): BackupCounts {
-  return { programs: data.programs.length, exercises: data.exercises.length, sessions: data.sessions.length, sets: data.sets.length }
+  return {
+    programs: data.programs.length,
+    exercises: data.exercises.length,
+    sessions: data.sessions.length,
+    sets: data.sets.length,
+    measurements: data.measurements?.length ?? null,
+  }
 }
 
 // ---------- validation ----------
@@ -203,12 +216,24 @@ export function parseBackup(text: string): ParseResult {
       }
     })
 
+    // Format 1 has no measurements: leave them out so a restore keeps the phone's own.
+    const measurements =
+      json.format < 2
+        ? undefined
+        : rows(d, 'measurements', (r, w) => {
+            const f = field(r, w)
+            const m = { id: f.id(), date: f.num('date', { min: 0 }), bodyWeight: f.optNum('bodyWeight', { min: 0 }), waist: f.optNum('waist', { min: 0 }) }
+            if (m.bodyWeight === undefined && m.waist === undefined) throw new Invalid(`${w}: has neither body weight nor waist`)
+            return m
+          })
+
     const exerciseIds = uniqueIds('exercises', exercises)
     const programIds = uniqueIds('programs', programs)
     const dayIds = uniqueIds('programDays', programDays)
     uniqueIds('programDayExercises', programDayExercises)
     const sessionIds = uniqueIds('sessions', sessions)
     uniqueIds('sets', sets)
+    if (measurements) uniqueIds('measurements', measurements)
 
     programDays.forEach((x, i) => mustExist(programIds, x.programId, `programDays[${i}]`, 'program'))
     programDayExercises.forEach((x, i) => {
@@ -227,7 +252,7 @@ export function parseBackup(text: string): ParseResult {
         app: BACKUP_APP,
         format: BACKUP_FORMAT,
         exportedAt,
-        data: { exercises, programs, programDays, programDayExercises, sessions, sets } as BackupData,
+        data: { exercises, programs, programDays, programDayExercises, sessions, sets, ...(measurements && { measurements }) } as BackupData,
       },
     }
   } catch (e) {

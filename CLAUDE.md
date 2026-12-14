@@ -31,6 +31,7 @@ Do not add other dependencies without asking first.
 - `programDayExercises`: id, programDayId, exerciseId, order, targetSets, targetReps (string, e.g. "8-10"), targetWeight?, restSeconds
 - `sessions`: id, programDayId?, startedAt, finishedAt?, notes?
 - `sets`: id, sessionId, exerciseId, order, weight (kg, number), reps, isWarmup (bool), completedAt
+- `measurements` (v2): id, date, bodyWeight? (kg), waist? (cm) — at least one of the two set. Shown under Progress → Body; waist follows the kg/lb setting (cm/in).
 
 Use Dexie versioned schema migrations — never change a schema without bumping the version and writing a migration.
 

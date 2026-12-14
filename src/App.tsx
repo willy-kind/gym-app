@@ -18,6 +18,7 @@ import { SettingsPage } from './features/settings/SettingsPage'
 
 // Charts pull in Recharts; load them only when a chart screen is opened.
 const ExerciseProgressPage = lazy(() => import('./features/progress/ExerciseProgressPage'))
+const BodyProgressPage = lazy(() => import('./features/progress/BodyProgressPage'))
 
 export function App() {
   useWakeLock(useSettings().keepAwake)
@@ -35,6 +36,14 @@ export function App() {
           <Route path="/history" element={<HistoryPage />} />
           <Route path="/history/:sessionId" element={<SessionDetailPage />} />
           <Route path="/progress" element={<ProgressPage />} />
+          <Route
+            path="/progress/body"
+            element={
+              <Suspense fallback={null}>
+                <BodyProgressPage />
+              </Suspense>
+            }
+          />
           <Route
             path="/progress/:exerciseId"
             element={

@@ -43,6 +43,9 @@ export interface ShareWorkout {
   exercises: ShareExercise[]
 }
 
+/** Lines about body weight and waist, made by lib/measurements; empty when none. */
+export type BodyLines = readonly string[]
+
 /** Rests shorter than this are timestamps of sets added afterwards, not real rests. */
 const MIN_REST_S = 10
 /** Longer gaps are breaks (or a set logged late), not rest between sets. */
@@ -118,15 +121,15 @@ function workoutLines(w: ShareWorkout, unit: WeightUnit, opts: { targets: boolea
 }
 
 /** One workout, with targets and last time per exercise. */
-export function shareTextForWorkout(w: ShareWorkout, unit: WeightUnit, question?: string): string {
-  return [aiPrompt(unit, question), '', ...workoutLines(w, unit, { targets: true })].join('\n')
+export function shareTextForWorkout(w: ShareWorkout, unit: WeightUnit, question?: string, body: BodyLines = []): string {
+  return [aiPrompt(unit, question), '', ...body, ...(body.length > 0 ? [''] : []), ...workoutLines(w, unit, { targets: true })].join('\n')
 }
 
 /**
  * Several workouts, oldest first. The program targets are listed once at the top
  * (per day, as they are now) instead of under every workout.
  */
-export function shareTextForWorkouts(workouts: readonly ShareWorkout[], unit: WeightUnit, question?: string): string {
+export function shareTextForWorkouts(workouts: readonly ShareWorkout[], unit: WeightUnit, question?: string, body: BodyLines = []): string {
   const ordered = [...workouts].sort((a, b) => a.startedAt - b.startedAt)
   const lines = [aiPrompt(unit, question), '']
   const seenDays = new Set<string>()
@@ -142,6 +145,7 @@ export function shareTextForWorkouts(workouts: readonly ShareWorkout[], unit: We
   if (targetLines.length > 0) lines.push('Program targets (current):', ...targetLines, '')
   const from = ordered[0]
   const to = ordered.at(-1)
+  if (body.length > 0) lines.push(...body, '')
   if (from && to) lines.push(`${ordered.length} ${ordered.length === 1 ? 'workout' : 'workouts'}, ${formatShareDate(from.startedAt)} to ${formatShareDate(to.startedAt)}, oldest first.`)
   for (const w of ordered) {
     lines.push('', '---', '')

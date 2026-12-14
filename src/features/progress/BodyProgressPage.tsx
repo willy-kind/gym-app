@@ -1,0 +1,78 @@
+import { useState } from 'react'
+import { Page } from '../../components/Page'
+import { BottomAction } from '../../components/Button'
+import { ButtonRow, ListGroup } from '../../components/List'
+import { Segmented } from '../../components/Segmented'
+import { useNow } from '../../components/useNow'
+import { listMeasurements } from '../../db/measurements'
+import type { Measurement } from '../../db/types'
+import { useLiveQuery } from '../../db/useLiveQuery'
+import { formatDay } from '../../lib/date'
+import { bodyWeightToDisplay, cmToDisplay, formatBodyWeight, formatMeasurement, formatWaist, latestValues, lengthUnitFor, measurementSeries } from '../../lib/measurements'
+import { filterRange, RANGES, type RangeKey } from '../../lib/progress'
+import { useUnit } from '../settings/settingsStore'
+import { LineChartCard, type ChartPoint } from './LineChartCard'
+import { MeasurementSheet } from './MeasurementSheet'
+
+type Entry = Measurement & { id: number }
+
+function signed(n: number, unitLabel: string) {
+  const r = Math.round(n * 10) / 10
+  if (r === 0) return 'no change'
+  return `${r > 0 ? '+' : '−'}${Math.abs(r)} ${unitLabel}`
+}
+
+/** Latest value, and the change from the first to the last point in the range. */
+function summary(points: ChartPoint[], format: (v: number) => string, unitLabel: string): string | null {
+  if (points.length === 0) return null
+  const last = points.at(-1)!
+  const parts = [`Latest ${format(last.value)} (${formatDay(last.date)})`]
+  if (points.length > 1) parts.push(`${signed(last.value - points[0]!.value, unitLabel)} in this period`)
+  return parts.join(' · ')
+}
+
+/** Body weight and waist over time, and every entry (tap to edit). */
+export default function BodyProgressPage() {
+  const list = useLiveQuery(listMeasurements, [])
+  const [range, setRange] = useState<RangeKey>('6m')
+  const [sheet, setSheet] = useState<{ entry?: Entry } | null>(null)
+  const now = useNow(60_000)
+  const unit = useUnit()
+  const lu = lengthUnitFor(unit)
+  const back = { to: '/progress', label: 'Progress' }
+
+  if (list === undefined) return <Page title="Body" back={back} />
+
+  const inRange = filterRange(list, range, now)
+  const weightPoints: ChartPoint[] = measurementSeries(inRange, 'bodyWeight').map((p) => ({
+    date: p.date,
+    value: bodyWeightToDisplay(p.value, unit),
+    label: formatBodyWeight(p.value, unit),
+  }))
+  const waistPoints: ChartPoint[] = measurementSeries(inRange, 'waist').map((p) => ({ date: p.date, value: cmToDisplay(p.value, lu), label: formatWaist(p.value, unit) }))
+  const showWeight = (v: number) => `${Number(v.toFixed(1))} ${unit}`
+  const showWaist = (v: number) => `${Number(v.toFixed(1))} ${lu}`
+
+  return (
+    <Page title="Body" back={back}>
+      {list.length === 0 ? (
+        <p className="mb-6 px-1 text-label-2">Log your body weight and waist to see them charted here. Measuring at the same time of day (e.g. in the morning) gives the clearest trend.</p>
+      ) : (
+        <>
+          <div className="mb-4">
+            <Segmented label="Time range" options={RANGES.map((r) => ({ value: r.key, label: r.label }))} value={range} onChange={setRange} />
+          </div>
+          <LineChartCard title="Body weight" points={weightPoints} summary={summary(weightPoints, showWeight, unit)} formatValue={showWeight} emptyText="No body weight in this period." />
+          <LineChartCard title="Waist" points={waistPoints} summary={summary(waistPoints, showWaist, lu)} formatValue={showWaist} emptyText="No waist measurement in this period." />
+          <ListGroup header="Entries" footer="Tap an entry to edit or delete it.">
+            {[...list].reverse().map((m) => (
+              <ButtonRow key={m.id} title={formatDay(m.date)} detail={formatMeasurement(m, unit)} onClick={() => setSheet({ entry: m })} />
+            ))}
+          </ListGroup>
+        </>
+      )}
+      <BottomAction onClick={() => setSheet({})}>Log weight & waist</BottomAction>
+      {sheet && <MeasurementSheet entry={sheet.entry} latest={latestValues(list)} onClose={() => setSheet(null)} />}
+    </Page>
+  )
+}

@@ -52,3 +52,13 @@ export interface WorkoutSet {
   isWarmup: boolean
   completedAt: number
 }
+
+/** Body weight and/or waist on a day. At least one of the two is set. */
+export interface Measurement {
+  id?: number
+  date: number
+  /** kg */
+  bodyWeight?: number
+  /** cm */
+  waist?: number
+}

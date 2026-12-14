@@ -22,11 +22,13 @@ export function LineChartCard({
   points,
   summary,
   formatValue,
+  emptyText = 'No sets in this period.',
 }: {
   title: string
   points: ChartPoint[]
   summary: string | null
   formatValue: (v: number) => string
+  emptyText?: string
 }) {
   const spansYears = points.length > 1 && points.at(-1)!.date - points[0]!.date > 300 * 24 * 3600_000
   const last = points.length - 1
@@ -38,7 +40,7 @@ export function LineChartCard({
       <h2 className="px-1 text-[17px] font-semibold">{title}</h2>
       {summary && <p className="mb-1 px-1 text-[13px] text-label-2">{summary}</p>}
       {points.length === 0 ? (
-        <p className="px-1 py-8 text-center text-label-2">No sets in this period.</p>
+        <p className="px-1 py-8 text-center text-label-2">{emptyText}</p>
       ) : (
         <div className="h-48" aria-label={`${title} chart. The table below lists every value.`} role="img">
           <ResponsiveContainer width="100%" height="100%">

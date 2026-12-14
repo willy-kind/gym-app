@@ -93,6 +93,16 @@ describe('shareTextForWorkouts', () => {
   })
 })
 
+describe('body measurements', () => {
+  it('adds them before the workout(s) when given, and nothing otherwise', () => {
+    const one = shareTextForWorkout(upperA, 'kg', undefined, ['Body: 82.4 kg (measured Fri 6 Nov)'])
+    expect(one).toContain('\n\nBody: 82.4 kg (measured Fri 6 Nov)\n\nWorkout: Upper A')
+    const many = shareTextForWorkouts([upperA], 'kg', undefined, ['Body measurements, …: weight 83 → 82.4 kg'])
+    expect(many).toContain('Body measurements, …: weight 83 → 82.4 kg\n\n1 workout,')
+    expect(shareTextForWorkout(upperA, 'kg')).not.toContain('Body')
+  })
+})
+
 describe('aiPrompt', () => {
   it('uses your question, then always explains the log format', () => {
     const p = aiPrompt('kg', '  How is my bench going?  ')

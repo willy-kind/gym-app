@@ -31,7 +31,7 @@ const errorOf = (t: string) => {
 
 describe('backup round trip', () => {
   it('parses exactly what it serialises', () => {
-    const file = createBackup(sample(), Date.UTC(2026, 10, 9, 10))
+    const file = createBackup({ ...sample(), measurements: [] }, Date.UTC(2026, 10, 9, 10))
     const r = parseBackup(serializeBackup(file))
     expect(r).toEqual({ ok: true, backup: file })
   })
@@ -49,8 +49,40 @@ describe('backup round trip', () => {
   })
 
   it('counts and names files', () => {
-    expect(backupCounts(sample())).toEqual({ programs: 1, exercises: 2, sessions: 3, sets: 2 })
+    expect(backupCounts(sample())).toEqual({ programs: 1, exercises: 2, sessions: 3, sets: 2, measurements: null })
+    expect(backupCounts({ ...sample(), measurements: [] }).measurements).toBe(0)
     expect(backupFileName(new Date(2026, 10, 9, 23, 30).getTime())).toBe('gym-backup-2026-11-09.json')
+  })
+})
+
+describe('measurements (format 2)', () => {
+  const withBody = (): BackupData => ({
+    ...sample(),
+    measurements: [
+      { id: 1, date: 1000, bodyWeight: 82.4, waist: 88.5 },
+      { id: 2, date: 2000, waist: 88 },
+    ],
+  })
+
+  it('round-trips them', () => {
+    const file = createBackup(withBody(), 0)
+    expect(file.format).toBe(2)
+    expect(parseBackup(serializeBackup(file))).toEqual({ ok: true, backup: file })
+  })
+
+  it('reads a format 1 backup with no measurements, leaving them out', () => {
+    const r = parseBackup(text(sample()))
+    expect(r.ok && 'measurements' in r.backup.data).toBe(false)
+  })
+
+  it('needs the table in format 2, and at least one value per entry', () => {
+    expect(errorOf(text(sample(), { format: 2 }))).toMatch(/"measurements" is missing/)
+    const d = withBody() as unknown as { measurements: Record<string, unknown>[] }
+    d.measurements[1] = { id: 2, date: 2000 }
+    expect(errorOf(text(d, { format: 2 }))).toMatch(/measurements\[1\]: has neither/)
+    const e = withBody()
+    e.measurements![0]!.bodyWeight = -1
+    expect(errorOf(text(e, { format: 2 }))).toMatch(/at least 0/)
   })
 })
 
@@ -59,7 +91,7 @@ describe('rejecting bad files', () => {
     expect(errorOf('nope')).toMatch(/valid JSON/)
     expect(errorOf(JSON.stringify({ app: 'other', format: 1, data: {} }))).toMatch(/isn’t a backup from this app/)
     expect(errorOf(JSON.stringify({ app: 'gym-app', data: sample() }))).toMatch(/format version/)
-    expect(errorOf(text(sample(), { format: 2 }))).toMatch(/newer version/)
+    expect(errorOf(text(sample(), { format: 3 }))).toMatch(/newer version/)
     expect(errorOf(JSON.stringify({ app: 'gym-app', format: 1 }))).toMatch(/no data/)
   })
 

@@ -128,9 +128,20 @@ export function BackupSection() {
           <p className="mb-3 px-1 text-label-2">
             {(() => {
               const c = backupCounts(pending.backup.data)
-              return [countOf(c.sessions, 'workout'), countOf(c.sets, 'set'), countOf(c.programs, 'program'), countOf(c.exercises, 'exercise')].join(' · ')
+              return [
+                countOf(c.sessions, 'workout'),
+                countOf(c.sets, 'set'),
+                countOf(c.programs, 'program'),
+                countOf(c.exercises, 'exercise'),
+                c.measurements !== null && countOf(c.measurements, 'body measurement'),
+              ]
+                .filter(Boolean)
+                .join(' · ')
             })()}
           </p>
+          {pending.backup.data.measurements === undefined && (
+            <p className="mb-3 px-1 text-label-2">This backup is from before body measurements were tracked, so the ones on this phone are kept.</p>
+          )}
           <p className="mb-4 px-1 font-semibold text-danger">
             Everything on this phone will be replaced by this backup{pending.activeHere ? ', including the workout in progress' : ''}. This can’t be undone.
           </p>
