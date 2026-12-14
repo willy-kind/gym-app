@@ -9,6 +9,8 @@ import { countOf } from '../../lib/format'
 import { shareTextForWorkout, shareTextForWorkouts } from '../../lib/aiExport'
 import { listMeasurements } from '../../db/measurements'
 import { bodyLineForWorkout, bodyLinesForPeriod } from '../../lib/measurements'
+import { getProfile } from '../../db/profile'
+import { profileLine } from '../../lib/profile'
 
 /** Body measurements from a week before the first workout up to now. */
 const BODY_LEAD_MS = 7 * 24 * 3600_000
@@ -59,10 +61,10 @@ function useShare() {
 export function ShareWorkoutButton({ sessionId }: { sessionId: number }) {
   const { unit, aiQuestion } = useSettings()
   const text = useLiveQuery(async () => {
-    const [w, body] = await Promise.all([getShareWorkout(sessionId), listMeasurements()])
+    const [w, body, profile] = await Promise.all([getShareWorkout(sessionId), listMeasurements(), getProfile()])
     if (!w) return null
-    const line = bodyLineForWorkout(body, w.startedAt, unit)
-    return shareTextForWorkout(w, unit, aiQuestion, line ? [line] : [])
+    const lines = [profileLine(profile, unit), bodyLineForWorkout(body, w.startedAt, unit)].filter((l): l is string => l !== null)
+    return shareTextForWorkout(w, unit, aiQuestion, lines)
   }, [sessionId, unit, aiQuestion])
   const { share, message } = useShare()
   return (
@@ -80,9 +82,10 @@ export function ShareRecentSheet({ onClose }: { onClose: () => void }) {
   const { unit, aiQuestion } = useSettings()
   const [range, setRange] = useState<ShareRange>('last4')
   const data = useLiveQuery(async () => {
-    const [workouts, body] = await Promise.all([getShareWorkouts(range), listMeasurements()])
+    const [workouts, body, profile] = await Promise.all([getShareWorkouts(range), listMeasurements(), getProfile()])
     const now = Date.now()
-    const bodyLines = workouts.length > 0 ? bodyLinesForPeriod(body, workouts[0]!.startedAt - BODY_LEAD_MS, now, unit) : []
+    const me = profileLine(profile, unit)
+    const bodyLines = [...(me ? [me] : []), ...(workouts.length > 0 ? bodyLinesForPeriod(body, workouts[0]!.startedAt - BODY_LEAD_MS, now, unit) : [])]
     return {
       count: workouts.length,
       from: workouts[0]?.startedAt,

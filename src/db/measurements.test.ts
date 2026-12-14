@@ -28,7 +28,7 @@ describe('measurements', () => {
 })
 
 describe('upgrading from schema version 1', () => {
-  it('keeps existing data and adds an empty measurements table', async () => {
+  it('keeps existing data and adds empty measurements and profile tables', async () => {
     db.close()
     await Dexie.delete('gym')
     const v1 = new Dexie('gym')
@@ -44,8 +44,9 @@ describe('upgrading from schema version 1', () => {
     v1.close()
 
     await db.open()
-    expect(db.verno).toBe(2)
+    expect(db.verno).toBe(3)
     expect(await db.sessions.count()).toBe(1)
     expect(await db.measurements.count()).toBe(0)
+    expect(await db.profile.count()).toBe(0)
   })
 })

@@ -32,6 +32,7 @@ Do not add other dependencies without asking first.
 - `sessions`: id, programDayId?, startedAt, finishedAt?, notes?
 - `sets`: id, sessionId, exerciseId, order, weight (kg, number), reps, isWarmup (bool), completedAt
 - `measurements` (v2): id, date, bodyWeight? (kg), waist? (cm) — at least one of the two set. Shown under Progress → Body; waist follows the kg/lb setting (cm/in).
+- `profile` (v3): id (always 1), gender? ('male' | 'female' | 'other'), height? (cm). Edited on Progress → Body; height shows in cm or ft/in per the kg/lb setting; included in Share with AI.
 
 Use Dexie versioned schema migrations — never change a schema without bumping the version and writing a migration.
 

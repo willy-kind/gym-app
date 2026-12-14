@@ -4,6 +4,7 @@ import { exportAll, restoreAll } from './backup'
 import { finishSession, getActiveSession, logSet, startSession } from './sessions'
 import { createProgram } from './programs'
 import { addMeasurement, listMeasurements } from './measurements'
+import { getProfile, saveProfile } from './profile'
 import { createBackup, parseBackup, serializeBackup, type BackupData } from '../lib/backup'
 
 beforeEach(async () => {
@@ -27,6 +28,7 @@ describe('backup and restore', () => {
     const running = await startSession(undefined, 6000)
     await logSet({ sessionId: running, exerciseId: bench, weight: 40, reps: 10, isWarmup: true }, 6100)
     await addMeasurement({ date: 2000, bodyWeight: 82.4, waist: 88.5 })
+    await saveProfile({ gender: 'male', height: 182 })
 
     const before = await snapshot()
     const file = serializeBackup(createBackup(before, Date.now()))
@@ -67,19 +69,22 @@ describe('backup and restore', () => {
 
   it('restores an empty backup to an empty app', async () => {
     await addMeasurement({ date: 1000, bodyWeight: 80 })
-    await restoreAll({ exercises: [], programs: [], programDays: [], programDayExercises: [], sessions: [], sets: [], measurements: [] })
+    await restoreAll({ exercises: [], programs: [], programDays: [], programDayExercises: [], sessions: [], sets: [], measurements: [], profile: [] })
     expect(await db.programs.count()).toBe(0)
     expect(await db.exercises.count()).toBe(0)
     expect(await db.measurements.count()).toBe(0)
   })
 
-  it('keeps the phone’s measurements when restoring a backup from before they existed', async () => {
+  it('keeps the phone’s measurements and profile when restoring a backup from before they existed', async () => {
     await addMeasurement({ date: 1000, bodyWeight: 80 })
+    await saveProfile({ height: 182 })
     const old = await snapshot()
     delete old.measurements
+    delete old.profile
     const parsed = parseBackup(JSON.stringify({ app: 'gym-app', format: 1, exportedAt: '', data: old }))
     if (!parsed.ok) throw new Error(parsed.error)
     await restoreAll(parsed.backup.data)
     expect(await listMeasurements()).toHaveLength(1)
+    expect(await getProfile()).toEqual({ height: 182 })
   })
 })

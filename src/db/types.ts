@@ -62,3 +62,11 @@ export interface Measurement {
   /** cm */
   waist?: number
 }
+
+/** You: one row, id PROFILE_ID. Fields are absent until set. */
+export interface Profile {
+  id: number
+  gender?: 'male' | 'female' | 'other'
+  /** cm */
+  height?: number
+}

@@ -139,8 +139,8 @@ export function BackupSection() {
                 .join(' · ')
             })()}
           </p>
-          {pending.backup.data.measurements === undefined && (
-            <p className="mb-3 px-1 text-label-2">This backup is from before body measurements were tracked, so the ones on this phone are kept.</p>
+          {(pending.backup.data.measurements === undefined || pending.backup.data.profile === undefined) && (
+            <p className="mb-3 px-1 text-label-2">This backup is from an older version of the app. Body measurements and your profile that it doesn’t contain are kept as they are on this phone.</p>
           )}
           <p className="mb-4 px-1 font-semibold text-danger">
             Everything on this phone will be replaced by this backup{pending.activeHere ? ', including the workout in progress' : ''}. This can’t be undone.

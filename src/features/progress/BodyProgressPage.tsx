@@ -13,6 +13,9 @@ import { filterRange, RANGES, type RangeKey } from '../../lib/progress'
 import { useUnit } from '../settings/settingsStore'
 import { LineChartCard, type ChartPoint } from './LineChartCard'
 import { MeasurementSheet } from './MeasurementSheet'
+import { ProfileSheet } from './ProfileSheet'
+import { getProfile } from '../../db/profile'
+import { formatProfile } from '../../lib/profile'
 
 type Entry = Measurement & { id: number }
 
@@ -34,6 +37,8 @@ function summary(points: ChartPoint[], format: (v: number) => string, unitLabel:
 /** Body weight and waist over time, and every entry (tap to edit). */
 export default function BodyProgressPage() {
   const list = useLiveQuery(listMeasurements, [])
+  const profile = useLiveQuery(getProfile, [])
+  const [editProfile, setEditProfile] = useState(false)
   const [range, setRange] = useState<RangeKey>('6m')
   const [sheet, setSheet] = useState<{ entry?: Entry } | null>(null)
   const now = useNow(60_000)
@@ -41,7 +46,7 @@ export default function BodyProgressPage() {
   const lu = lengthUnitFor(unit)
   const back = { to: '/progress', label: 'Progress' }
 
-  if (list === undefined) return <Page title="Body" back={back} />
+  if (list === undefined || profile === undefined) return <Page title="Body" back={back} />
 
   const inRange = filterRange(list, range, now)
   const weightPoints: ChartPoint[] = measurementSeries(inRange, 'bodyWeight').map((p) => ({
@@ -55,6 +60,9 @@ export default function BodyProgressPage() {
 
   return (
     <Page title="Body" back={back}>
+      <ListGroup header="About you">
+        <ButtonRow title="Gender & height" detail={formatProfile(profile, unit)} onClick={() => setEditProfile(true)} />
+      </ListGroup>
       {list.length === 0 ? (
         <p className="mb-6 px-1 text-label-2">Log your body weight and waist to see them charted here. Measuring at the same time of day (e.g. in the morning) gives the clearest trend.</p>
       ) : (
@@ -72,6 +80,7 @@ export default function BodyProgressPage() {
         </>
       )}
       <BottomAction onClick={() => setSheet({})}>Log weight & waist</BottomAction>
+      {editProfile && <ProfileSheet profile={profile} onClose={() => setEditProfile(false)} />}
       {sheet && <MeasurementSheet entry={sheet.entry} latest={latestValues(list)} onClose={() => setSheet(null)} />}
     </Page>
   )

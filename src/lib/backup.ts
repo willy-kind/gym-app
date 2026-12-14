@@ -2,14 +2,15 @@
  * Backup file format, and strict validation of a file before it may replace
  * the phone's data. Pure: no database access here.
  */
-import type { Exercise, Measurement, Program, ProgramDay, ProgramDayExercise, Session, WorkoutSet } from '../db/types'
+import { isGender } from './profile'
+import type { Exercise, Measurement, Profile, Program, ProgramDay, ProgramDayExercise, Session, WorkoutSet } from '../db/types'
 
 export const BACKUP_APP = 'gym-app'
 /**
  * Bump when the file layout changes, and teach parseBackup to read older ones.
- * 1: workouts and programs. 2: adds body measurements.
+ * 1: workouts and programs. 2: adds body measurements. 3: adds your profile.
  */
-export const BACKUP_FORMAT = 2
+export const BACKUP_FORMAT = 3
 /** Refuse absurd files before parsing them. */
 export const MAX_BACKUP_BYTES = 50 * 1024 * 1024
 
@@ -24,9 +25,11 @@ export interface BackupData {
   sets: WithId<WorkoutSet>[]
   /** Absent in backups made before measurements existed (format 1): restoring one keeps the phone's measurements. */
   measurements?: WithId<Measurement>[]
+  /** Absent before format 3: restoring one keeps the phone's profile. At most one row. */
+  profile?: Profile[]
 }
 
-export const TABLES = ['exercises', 'programs', 'programDays', 'programDayExercises', 'sessions', 'sets', 'measurements'] as const satisfies readonly (keyof BackupData)[]
+export const TABLES = ['exercises', 'programs', 'programDays', 'programDayExercises', 'sessions', 'sets', 'measurements', 'profile'] as const satisfies readonly (keyof BackupData)[]
 
 export interface BackupFile {
   app: typeof BACKUP_APP
@@ -227,6 +230,17 @@ export function parseBackup(text: string): ParseResult {
             return m
           })
 
+    const profile =
+      json.format < 3
+        ? undefined
+        : rows(d, 'profile', (r, w) => {
+            const f = field(r, w)
+            const gender = f.optStr('gender')
+            if (gender !== undefined && !isGender(gender)) throw new Invalid(`${w}: "gender" should be male, female or other`)
+            return { id: f.id(), gender, height: f.optNum('height', { min: 0 }) }
+          })
+    if (profile && profile.length > 1) throw new Invalid('more than one profile')
+
     const exerciseIds = uniqueIds('exercises', exercises)
     const programIds = uniqueIds('programs', programs)
     const dayIds = uniqueIds('programDays', programDays)
@@ -252,7 +266,7 @@ export function parseBackup(text: string): ParseResult {
         app: BACKUP_APP,
         format: BACKUP_FORMAT,
         exportedAt,
-        data: { exercises, programs, programDays, programDayExercises, sessions, sets, ...(measurements && { measurements }) } as BackupData,
+        data: { exercises, programs, programDays, programDayExercises, sessions, sets, ...(measurements && { measurements }), ...(profile && { profile }) } as BackupData,
       },
     }
   } catch (e) {
