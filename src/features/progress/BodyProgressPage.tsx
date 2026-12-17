@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Page } from '../../components/Page'
-import { BottomAction } from '../../components/Button'
+import { Button } from '../../components/Button'
 import { ButtonRow, ListGroup } from '../../components/List'
 import { Segmented } from '../../components/Segmented'
 import { useNow } from '../../components/useNow'
@@ -12,7 +12,7 @@ import { bodyWeightToDisplay, cmToDisplay, formatBodyWeight, formatMeasurement, 
 import { filterRange, RANGES, type RangeKey } from '../../lib/progress'
 import { useUnit } from '../settings/settingsStore'
 import { LineChartCard, type ChartPoint } from './LineChartCard'
-import { MeasurementSheet } from './MeasurementSheet'
+import { MeasurementSheet, type MeasureKind } from './MeasurementSheet'
 import { ProfileSheet } from './ProfileSheet'
 import { getProfile } from '../../db/profile'
 import { formatProfile } from '../../lib/profile'
@@ -40,7 +40,7 @@ export default function BodyProgressPage() {
   const profile = useLiveQuery(getProfile, [])
   const [editProfile, setEditProfile] = useState(false)
   const [range, setRange] = useState<RangeKey>('6m')
-  const [sheet, setSheet] = useState<{ entry?: Entry } | null>(null)
+  const [sheet, setSheet] = useState<{ entry?: Entry; kind?: MeasureKind } | null>(null)
   const now = useNow(60_000)
   const unit = useUnit()
   const lu = lengthUnitFor(unit)
@@ -64,7 +64,7 @@ export default function BodyProgressPage() {
         <ButtonRow title="Gender & height" detail={formatProfile(profile, unit)} onClick={() => setEditProfile(true)} />
       </ListGroup>
       {list.length === 0 ? (
-        <p className="mb-6 px-1 text-label-2">Log your body weight and waist to see them charted here. Measuring at the same time of day (e.g. in the morning) gives the clearest trend.</p>
+        <p className="mb-6 px-1 text-label-2">Log your body weight and waist (separately, whenever you measure) to see them charted here. Measuring at the same time of day (e.g. in the morning) gives the clearest trend.</p>
       ) : (
         <>
           <div className="mb-4">
@@ -79,9 +79,13 @@ export default function BodyProgressPage() {
           </ListGroup>
         </>
       )}
-      <BottomAction onClick={() => setSheet({})}>Log weight & waist</BottomAction>
+      {/* Two primary actions in the thumb zone: weight and waist are logged separately. */}
+      <div className="sticky bottom-0 -mx-4 flex gap-2 bg-gradient-to-t from-bg via-bg/95 to-transparent px-4 pt-6 pb-3">
+        <Button onClick={() => setSheet({ kind: 'bodyWeight' })}>Log weight</Button>
+        <Button onClick={() => setSheet({ kind: 'waist' })}>Log waist</Button>
+      </div>
       {editProfile && <ProfileSheet profile={profile} onClose={() => setEditProfile(false)} />}
-      {sheet && <MeasurementSheet entry={sheet.entry} latest={latestValues(list)} onClose={() => setSheet(null)} />}
+      {sheet && <MeasurementSheet entry={sheet.entry} kind={sheet.kind} latest={latestValues(list)} onClose={() => setSheet(null)} />}
     </Page>
   )
 }

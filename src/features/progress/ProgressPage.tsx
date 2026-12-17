@@ -11,7 +11,7 @@ import { arrangeProgress } from '../../lib/progressList'
 import { updateSettings, useSettings, useUnit } from '../settings/settingsStore'
 import { listMeasurements } from '../../db/measurements'
 import { formatMeasurement, latestValues } from '../../lib/measurements'
-import { MeasurementSheet } from './MeasurementSheet'
+import { MeasurementSheet, type MeasureKind } from './MeasurementSheet'
 
 /**
  * Exercises you've trained; tap one for its charts. By default all of them,
@@ -85,7 +85,7 @@ export function ProgressPage() {
 function BodySection() {
   const unit = useUnit()
   const list = useLiveQuery(listMeasurements, [])
-  const [logging, setLogging] = useState(false)
+  const [logging, setLogging] = useState<MeasureKind | null>(null)
   if (list === undefined) return null
   const latest = latestValues(list)
   const last = list.at(-1)
@@ -97,9 +97,10 @@ function BodySection() {
           title="Weight & waist"
           subtitle={last ? `${formatMeasurement(latest, unit)} · ${formatDay(last.date)}` : 'Nothing logged yet'}
         />
-        <ButtonRow title={<span className="text-accent">Log weight & waist</span>} onClick={() => setLogging(true)} />
+        <ButtonRow title={<span className="text-accent">Log weight</span>} onClick={() => setLogging('bodyWeight')} />
+        <ButtonRow title={<span className="text-accent">Log waist</span>} onClick={() => setLogging('waist')} />
       </ListGroup>
-      {logging && <MeasurementSheet latest={latest} onClose={() => setLogging(false)} />}
+      {logging && <MeasurementSheet kind={logging} latest={latest} onClose={() => setLogging(null)} />}
     </>
   )
 }

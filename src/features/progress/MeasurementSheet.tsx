@@ -23,23 +23,32 @@ import { useUnit } from '../settings/settingsStore'
 const parse = (t: string) => parseMeasureText(t) ?? null
 const show = (v: number) => String(Number(v.toFixed(2)))
 
+export type MeasureKind = 'bodyWeight' | 'waist'
+
+const NEW_TITLES: Record<MeasureKind, string> = { bodyWeight: 'Log weight', waist: 'Log waist' }
+
 /**
- * Log body weight and waist, or edit/delete an entry. A new entry is prefilled
- * with your latest values; leave a field blank if you didn't measure it.
+ * Log body weight or waist (one at a time), or edit/delete an entry. A new
+ * entry is prefilled with your latest value. Editing shows the values the entry has.
  */
 export function MeasurementSheet({
   entry,
+  kind = 'bodyWeight',
   latest,
   onClose,
 }: {
   /** The entry to edit; a new one when absent. */
   entry?: Measurement & { id: number }
+  /** What a new entry logs. */
+  kind?: MeasureKind
   latest: { bodyWeight?: number; waist?: number }
   onClose: () => void
 }) {
   const unit = useUnit()
   const lu = lengthUnitFor(unit)
-  const start = entry ?? latest
+  const start = entry ?? { [kind]: latest[kind] }
+  const showWeight = entry ? entry.bodyWeight !== undefined : kind === 'bodyWeight'
+  const showWaist = entry ? entry.waist !== undefined : kind === 'waist'
   const [today] = useState(() => toDateInput(Date.now()))
   const [date, setDate] = useState(entry ? toDateInput(entry.date) : today)
   const [weight, setWeight] = useState(bodyWeightInputText(start.bodyWeight, unit))
@@ -48,7 +57,10 @@ export function MeasurementSheet({
   const [confirmDelete, setConfirmDelete] = useState(false)
 
   const save = () => {
-    const input = readMeasurementInput(weight, waist, unit)
+    if (weight.trim() === '' && waist.trim() === '') {
+      return setError(entry ? 'Enter a value, or delete the entry.' : showWeight ? 'Enter your body weight.' : 'Enter your waist.')
+    }
+    const input = readMeasurementInput(showWeight ? weight : '', showWaist ? waist : '', unit)
     if (!input.ok) return setError(input.error)
     const now = Date.now()
     // Editing without changing the day keeps the original time.
@@ -64,7 +76,7 @@ export function MeasurementSheet({
   }
 
   return (
-    <Sheet title={entry ? 'Edit measurement' : 'Log weight & waist'} onClose={onClose}>
+    <Sheet title={entry ? 'Edit measurement' : NEW_TITLES[kind]} onClose={onClose}>
       <label className="mb-1 block px-1 text-[13px] text-label-2 uppercase" htmlFor="measure-date">
         Date
       </label>
@@ -76,36 +88,40 @@ export function MeasurementSheet({
         onChange={(e) => (setDate(e.target.value), setError(null))}
         className="mb-3 min-h-12 w-full rounded-xl bg-surface-2 px-4 text-[17px] outline-none"
       />
-      <div className="mb-1 grid grid-cols-2 gap-2">
-        <StepperInput
-          label="Body weight"
-          unit={unit}
-          text={weight}
-          onText={(t) => (setWeight(t), setError(null))}
-          parse={parse}
-          format={show}
-          step={unit === 'kg' ? 0.1 : 0.2}
-          min={bodyWeightToDisplay(BODY_WEIGHT_KG.min, unit)}
-          max={bodyWeightToDisplay(BODY_WEIGHT_KG.max, unit)}
-          inputMode="decimal"
-          placeholder="–"
-        />
-        <StepperInput
-          label="Waist"
-          unit={lu}
-          text={waist}
-          onText={(t) => (setWaist(t), setError(null))}
-          parse={parse}
-          format={show}
-          step={lu === 'cm' ? 0.5 : 0.25}
-          min={cmToDisplay(WAIST_CM.min, lu)}
-          max={cmToDisplay(WAIST_CM.max, lu)}
-          inputMode="decimal"
-          placeholder="–"
-        />
+      <div className={`mb-1 grid gap-2 ${showWeight && showWaist ? 'grid-cols-2' : 'grid-cols-1'}`}>
+        {showWeight && (
+          <StepperInput
+            label="Body weight"
+            unit={unit}
+            text={weight}
+            onText={(t) => (setWeight(t), setError(null))}
+            parse={parse}
+            format={show}
+            step={unit === 'kg' ? 0.1 : 0.2}
+            min={bodyWeightToDisplay(BODY_WEIGHT_KG.min, unit)}
+            max={bodyWeightToDisplay(BODY_WEIGHT_KG.max, unit)}
+            inputMode="decimal"
+            placeholder="–"
+          />
+        )}
+        {showWaist && (
+          <StepperInput
+            label="Waist"
+            unit={lu}
+            text={waist}
+            onText={(t) => (setWaist(t), setError(null))}
+            parse={parse}
+            format={show}
+            step={lu === 'cm' ? 0.5 : 0.25}
+            min={cmToDisplay(WAIST_CM.min, lu)}
+            max={cmToDisplay(WAIST_CM.max, lu)}
+            inputMode="decimal"
+            placeholder="–"
+          />
+        )}
       </div>
       <p className="mb-2 min-h-5 px-1 text-[13px] text-danger">{error}</p>
-      {!entry && <p className="mb-3 px-1 text-[13px] text-label-2">Filled in with your last values. Leave one blank if you didn’t measure it.</p>}
+      {!entry && start[kind] !== undefined && <p className="mb-3 px-1 text-[13px] text-label-2">Filled in with your last value.</p>}
       <Button className="mb-2" onClick={save}>
         Save
       </Button>
